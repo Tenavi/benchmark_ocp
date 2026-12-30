@@ -4,9 +4,12 @@
 
 ##### Authors
 * Tenavi Nakamura-Zimmerer (tenavi.nz@gmail.com, tenavi.nakamura-zimmerer@nasa.gov)
-* Jiequn Han (jhan@flatironinstitute.org)
 * Qi Gong (qgong@ucsc.edu)
 * Wei Kang (wkang@nps.edu)
+
+#### Contributors
+* Jiequn Han (jhan@flatironinstitute.org)
+* Wenchang Chai (w2chai@ucsc.edu)
 
 The `optimalcontrol` package is a framework for describing optimal control problems (OCPs) in python.
 
@@ -33,7 +36,7 @@ Then to install the `optimalcontrol` package (in developer mode), run
 This package and the examples have been developed and tested with the following software
 dependencies:
     
-    numpy>=1.17
+    numpy
     scipy>=1.16
     pytest
     jupyter
@@ -54,7 +57,12 @@ From the root directory, run
 
 ## Generate documentation
 
-Install `pdoc` and run
+Install `pdoc` by running
+
+    pip install pdoc
+
+Then run the following commands to generate html documentation saved to the
+`docs/` directory:
 
     pdoc optimalcontrol --d numpy --math -t docs/.template/ -o docs/optimalcontrol
     pdoc examples --d numpy --math -t docs/.template/ -o docs/examples
