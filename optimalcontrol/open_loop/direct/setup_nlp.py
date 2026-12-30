@@ -94,7 +94,7 @@ def make_dynamic_constraint(ocp, D, order='F'):
     """
     Create a function to evaluate the dynamic constraint,
     `ocp.dynamics(x, u) - D @ x == 0`, and its Jacobian. The Jacobian is
-    returned as a callable which employs sparse matrices. In particular, the
+    returned as a callable which employs sparse arrays. In particular, the
     constraints at time `tau[i]` are independent of constraints at time
     `tau[j]`, and some constraint Jacobians are constant.
 
@@ -193,21 +193,21 @@ def make_nonlinear_constraint(n_states, n_controls, n_nodes, fun, jac=None,
             dfdx, dfdu = jac(x, u)
 
             if order == 'F':
-                dfdx = np.transpose(dfdx, (2, 0, 1))
-                dfdu = np.transpose(dfdu, (2, 0, 1))
+                dfdx = [sparse.coo_array(dfdx[..., i]) for i in range(n_t)]
+                dfdu = [sparse.coo_array(dfdu[..., i]) for i in range(n_t)]
                 dfdx = sparse.block_diag(dfdx)
                 dfdu = sparse.block_diag(dfdu)
             elif order == 'C':
-                dfdx = sparse.vstack(
-                    [sparse.diags(diagonals=dfdx[i],
-                                  offsets=range(0, n_t * n_x, n_t),
-                                  shape=(n_t, n_t * n_x))
-                     for i in range(n_x)])
-                dfdu = sparse.vstack(
-                    [sparse.diags(diagonals=dfdu[i],
-                                  offsets=range(0, n_t * n_u, n_t),
-                                  shape=(n_t, n_t * n_u))
-                     for i in range(n_x)])
+                dfdx = [sparse.diags_array(dfdx[i],
+                                           offsets=range(0, n_t * n_x, n_t),
+                                           shape=(n_t, n_t * n_x))
+                        for i in range(n_x)]
+                dfdu = [sparse.diags_array(dfdu[i],
+                                           offsets=range(0, n_t * n_u, n_t),
+                                           shape=(n_t, n_t * n_u))
+                        for i in range(n_x)]
+                dfdx = sparse.vstack(dfdx)
+                dfdu = sparse.vstack(dfdu)
 
             if linear_part is not None:
                 dfdx += linear_part
