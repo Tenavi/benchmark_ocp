@@ -1,7 +1,7 @@
 import numpy as np
+from scipy.optimize import minimize
 
 from . import setup_nlp, radau, time_maps
-from ._optimize import minimize
 from .solutions import DirectSolution
 from optimalcontrol.open_loop.solutions import CombinedSolution
 from optimalcontrol.simulate._ivp import solve_ivp
@@ -362,7 +362,7 @@ def _solve_infinite_horizon(ocp, t, x, u, time_scale=1.,
 
     minimize_opts = {'maxiter': max_iter, 'iprint': verbose, 'disp': verbose}
 
-    minimize_result = minimize(cost_fun, xu, bounds=bounds,
+    minimize_result = minimize(cost_fun, xu, method='SLSQP', bounds=bounds,
                                constraints=dyn_constr, jac=True, tol=tol,
                                options=minimize_opts)
 
