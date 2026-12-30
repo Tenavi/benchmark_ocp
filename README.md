@@ -24,7 +24,7 @@ If you use this software, please cite the software package and the relevant publ
 
 First create a python environment (using e.g. conda or pip) with
 
-    python>=3.8
+    python>=3.11
 
 Then to install the `optimalcontrol` package (in developer mode), run
 
@@ -34,12 +34,12 @@ This package and the examples have been developed and tested with the following 
 dependencies:
     
     numpy>=1.17
-    scipy>=1.8
+    scipy>=1.16
     pytest
     jupyter
     matplotlib
     pandas
-    scikit-learn>=1.0
+    scikit-learn
     tqdm
 
 ---

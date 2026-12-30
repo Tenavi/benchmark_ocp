@@ -223,3 +223,24 @@ def test_solve_infinite_horizon_lqr(u_bound, order, n_nodes, n_nodes_init,
 
     assert ocp_sol.status == 0
     assert_matches_reference(ocp_sol, t, x, u, atol=atol, rtol=rtol)
+
+
+@pytest.mark.parametrize('order', ('C', 'F'))
+@pytest.mark.parametrize('time_map', (direct.time_maps.TimeMapRational,
+                                      direct.time_maps.TimeMapLog2))
+def test_direct_costate_multipliers(order, time_map):
+    """
+    Verify that costates extracted from SLSQP KKT multipliers match the LQR
+    analytical costates `p = 2 * P @ (x - xf)`.
+    """
+    ocp, lqr = setup_lqr_test(3, 2, u_bound=None, seed=123)
+    x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
+    t, x, p, u = get_lqr_sol(ocp, lqr, x0, 30.)
+
+    ocp_sol = direct.solve._solve_infinite_horizon(
+        ocp, t, x, u, n_nodes=36, reshape_order=order, time_map=time_map)
+
+    assert ocp_sol.status == 0
+    p_true = 2. * lqr.P @ (ocp_sol.x - lqr.xf)
+    np.testing.assert_allclose(ocp_sol.p[:, 1:], p_true[:, 1:],
+                               atol=0.05, rtol=0.05)

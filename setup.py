@@ -18,5 +18,5 @@ if __name__ == '__main__':
         long_description_content_type='text/markdown',
         author='Tenavi Nakamura-Zimmerer',
         packages=['optimalcontrol'],
-        python_requires='>=3.8',
+        python_requires='>=3.11',
         install_requires=requirements)
