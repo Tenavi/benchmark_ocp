@@ -241,7 +241,7 @@ class LinearQuadraticRegulator(Controller):
 
         A_zero_idx = np.isclose(A, 0., atol=zero_tol).all(axis=0)
         Q_zero_idx = np.isclose(Q, 0., atol=zero_tol).all(axis=0)
-        non_zero_idx = ~ np.all([A_zero_idx, Q_zero_idx], axis=0)
+        non_zero_idx = ~ (A_zero_idx & Q_zero_idx)
 
         A = A[non_zero_idx][:, non_zero_idx]
         Q = Q[non_zero_idx][:, non_zero_idx]
