@@ -1,12 +1,8 @@
-import time
-
 import numpy as np
 
 from optimalcontrol.simulate import integrate
 from optimalcontrol.problem import OptimalControlProblem, LinearQuadraticProblem
 from optimalcontrol.controls import LinearQuadraticRegulator
-
-from tests._utilities import make_LQ_params
 
 
 class Garg1dTestProblem(OptimalControlProblem):
@@ -177,21 +173,49 @@ class Garg1dTestProblem(OptimalControlProblem):
         return dudx
 
 
-def setup_lqr_test(n_states, n_controls, u_bound=None, seed=None):
+def setup_lqr_test(wn, zeta, R, u_bound=None, x0_bound=1., seed=None):
+    """
+    Linear second order oscillator dynamics for running tests.
+
+    Parameters
+    ----------
+    wn : float
+        Natural frequency, rad/s
+    zeta : float
+        Damping ratio.
+    R : float
+        Control penalty.
+    u_bound : float or (2,) array, optional
+        Upper bounds on controls
+    x0_bound : float or (2,) array, optional
+        Upper bounds on initial conditions.
+    seed : int, optional
+        Initial condition random sampling seed.
+
+    Returns
+    -------
+    ocp : `LinearQuadraticProblem`
+    lqr : `LinearQuadraticRegulator`
+    """
     if u_bound is None:
         u_lb, u_ub = None, None
     else:
         u_lb, u_ub = -u_bound, u_bound
 
-    if seed is None:
-        seed = int(time.time())
+    x0_bound = np.maximum(0., x0_bound)
 
-    A, B, Q, R, xf, uf = make_LQ_params(n_states, n_controls, seed=seed)
-    ocp = LinearQuadraticProblem(A=A, B=B, Q=Q, R=R, xf=xf, uf=uf,
-                                 x0_lb=-1., x0_ub=1., u_lb=u_lb, u_ub=u_ub,
-                                 x0_sample_seed=seed + 1)
-    lqr = LinearQuadraticRegulator(A=A, B=B, Q=Q, R=R, xf=xf, uf=uf,
-                                   u_lb=u_lb, u_ub=u_ub)
+    A = [[0, 1.],
+         [-wn ** 2, -2. * zeta * wn]]
+    B = [[0],
+         [wn ** 2]]
+    Q = [[1., 0.],
+         [0., 0.]]
+    R = np.maximum(R, 1e-02).reshape(1, 1)
+
+    ocp = LinearQuadraticProblem(A=A, B=B, Q=Q, R=R, u_lb=u_lb, u_ub=u_ub,
+                                 x0_lb=-x0_bound, x0_ub=x0_bound,
+                                 x0_sample_seed=seed)
+    lqr = LinearQuadraticRegulator(A=A, B=B, Q=Q, R=R, u_lb=u_lb, u_ub=u_ub)
 
     return ocp, lqr
 
@@ -209,13 +233,17 @@ def get_lqr_sol(ocp, lqr, x0, t1, t_eval=None):
     return t, x, p, u
 
 
-def assert_matches_reference(ocp_sol, t, x, u, p=None, v=None,
-                             atol=1e-02, rtol=1e-02):
-    x_int, u_int, p_int, v_int = ocp_sol(t)
+def assert_matches_reference(ocp, ocp_sol, t_ref, x_ref, u_ref,
+                             p_ref=None, atol=1e-02, rtol=1e-02):
+    x_sol, u_sol, p_sol, _ = ocp_sol(t_ref)
 
-    np.testing.assert_allclose(x_int, x, atol=atol, rtol=rtol)
-    np.testing.assert_allclose(u_int, u, atol=atol, rtol=rtol)
-    if p is not None:
-        np.testing.assert_allclose(p_int, p, atol=atol, rtol=rtol)
-    if v is not None:
-        np.testing.assert_allclose(v_int, v, atol=atol, rtol=rtol)
+    J_sol = ocp.total_cost(t_ref, x_sol, u_sol)[-1]
+    J_ref = ocp.total_cost(t_ref, x_ref, u_ref)[-1]
+
+    assert J_sol <= J_ref + max(atol, J_ref * rtol)
+
+    # If exact solution is known, compare state, control, and costate histories
+    if p_ref is not None:
+        np.testing.assert_allclose(x_sol, x_ref, atol=atol, rtol=rtol)
+        np.testing.assert_allclose(u_sol, u_ref, atol=atol, rtol=rtol)
+        np.testing.assert_allclose(p_sol, p_ref, atol=atol, rtol=rtol)

@@ -193,7 +193,8 @@ def solve_infinite_horizon(ocp, t, x, p, u=None, v=None, max_nodes=1000,
                                    tol=tol, verbose=verbose)
 
         # Stop if algorithm succeeded and running cost is small enough
-        if ocp_sol.check_convergence(ocp.running_cost, t1_tol, verbose=verbose):
+        if ocp_sol.check_cost_converged(ocp.running_cost, t1_tol,
+                                        verbose=verbose):
             return ocp_sol
 
         # Stop if maximum nodes or time horizon is reached
