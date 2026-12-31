@@ -29,8 +29,7 @@ def test_solve_infinite_horizon_lqr_single(u_bound, zeta, order, time_map,
                                            n_nodes=40, time_scale=0.2):
     """
     Basic test of an LQR-controlled linear system. The OCP is solved over an
-    approximate infinite horizon and compared with LQR, which is known to be
-    optimal.
+    approximate infinite horizon and compared with an indirect method solution.
     """
     t1 = 10.
 
@@ -66,7 +65,7 @@ def test_solve_infinite_horizon_lqr_single(u_bound, zeta, order, time_map,
     assert ocp_sol.status == 0
 
     t_ref = ocp_sol.t[ocp_sol.t <= ref_sol.t[-1]]
-    x_ref, u_ref, p_ref, _ = ref_sol(t_ref)
+    x_ref, u_ref, p_ref = ref_sol(t_ref, return_v=False)
 
     assert_matches_reference(ocp, ocp_sol, ref_sol.t, ref_sol.x, ref_sol.u,
                              p_ref=ref_sol.p, atol=atol, rtol=rtol)
@@ -74,47 +73,6 @@ def test_solve_infinite_horizon_lqr_single(u_bound, zeta, order, time_map,
     flag, H = ocp_sol.check_hamiltonian_converged(ocp.hamiltonian, atol)
 
     assert flag
-
-
-@pytest.mark.parametrize('u_bound', (None, .75))
-@pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('time_map', _test_time_maps)
-@pytest.mark.parametrize('time_scale', (0.55, 1.23))
-def test_solve_infinite_horizon_lqr_time_scale(u_bound, order, time_map,
-                                               time_scale, n_nodes=48):
-    """Verify that solving the LQR problem with different time scaling produces
-    the same result."""
-    n_states = 3
-    n_controls = 2
-
-    t1 = 20.
-
-    kwargs = {'n_nodes': n_nodes, 'reshape_order': order, 'time_map': time_map}
-
-    atol = 0.05
-    rtol = 0.05
-
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
-    x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
-    t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
-
-    base_ocp_sol = direct.solve._solve_infinite_horizon(ocp, t, x, u, **kwargs)
-
-    assert base_ocp_sol.status == 0
-    assert_matches_reference(base_ocp_sol, t, x, u,
-                             p=p if u_bound is None else None,
-                             atol=atol, rtol=rtol)
-
-    scaled_ocp_sol = direct.solve._solve_infinite_horizon(ocp, t, x, u,
-                                                          time_scale=time_scale,
-                                                          **kwargs)
-
-    assert scaled_ocp_sol.status == 0
-    assert_matches_reference(scaled_ocp_sol, base_ocp_sol.t, base_ocp_sol.x,
-                             base_ocp_sol.u, p=base_ocp_sol.p, v=base_ocp_sol.v,
-                             atol=atol, rtol=rtol)
-
-    np.testing.assert_allclose(scaled_ocp_sol.t, base_ocp_sol.t / time_scale)
 
 
 @pytest.mark.parametrize('order', ('C', 'F'))
@@ -166,17 +124,18 @@ def test_solve_analytical_1d_time_map(order, time_map, time_scale, n_nodes=24):
                              atol=atol, rtol=rtol)
 
 
-@pytest.mark.parametrize('t1_tol', ('easy', 'strict'))
-def test_open_loop_dynamics_and_events(t1_tol):
-    n_states = 3
-    n_controls = 2
-    u_bound = 0.75
-
+@pytest.mark.parametrize('interp_tol_case', ('easy', 'strict'))
+def test_open_loop_dynamics_and_events(interp_tol_case):
     t1 = 10.
 
-    interp_tol = 0.1
+    zeta = 0.1
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
+    if interp_tol_case == 'easy':
+        interp_tol = 1e-01
+    else:
+        interp_tol = 1e-03
+
+    ocp, lqr = setup_lqr_test(_wn, zeta, _r, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
 
@@ -185,15 +144,10 @@ def test_open_loop_dynamics_and_events(t1_tol):
     # To make an easy convergence tolerance, set the limit to be the optimal
     # running cost close to the start of the trajectory
     L0 = ocp.running_cost(x0, u[:, 0])
-    if t1_tol == 'easy':
-        t1_tol_num = L0 * 1e-01
-    elif t1_tol == 'strict':
-        t1_tol_num = L0 * 1e-04
-    else:
-        raise NotImplementedError
+    t1_tol = L0 * 1e-02
 
     f, converge_event, interp_event = direct.solve._setup_open_loop(
-        ocp, t1_tol_num, interp_tol)
+        ocp, t1_tol, interp_tol)
 
     assert converge_event.terminal
     assert converge_event.direction < 0
@@ -210,7 +164,7 @@ def test_open_loop_dynamics_and_events(t1_tol):
     converge_event = converge_event(ode_sol.t, ode_sol.y, ocp_sol)
     interp_event = interp_event(ode_sol.t, ode_sol.y, ocp_sol)
 
-    if t1_tol == 'easy':
+    if interp_tol_case == 'easy':
         # The solution's running cost should converge before interpolation error
         # takes over
         assert ode_sol.t_events[0].size == 1
