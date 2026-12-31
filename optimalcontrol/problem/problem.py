@@ -247,10 +247,11 @@ class OptimalControlProblem:
         Returns
         -------
         dLdx : (n_states, n_states) or (n_states, n_states, n_points) array
-            1/2 times the state Hessians $1/2 dL^2/dx^2 (x,u)$ evaluated at
-            pairs (`x`, `u`).
-        dLdu : (n_controls,) or (n_controls, n_controls, n_points) array
-            1/2 times the control Hessians $1/2 dL^2/du^2 (x,u)$ evaluated at
+            1/2 times the state Hessians, $dL^2/dx^2 (x,u)$, evaluated at pairs
+            (`x`, `u`).
+        dLdu : (n_controls, n_controls) or (n_controls, n_controls, n_points)\
+                array
+            1/2 times the control Hessians, $dL^2/du^2 (x,u)$, evaluated at
             pairs (`x`, `u`).
         """
         if L0 is None:

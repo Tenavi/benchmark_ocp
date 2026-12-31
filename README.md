@@ -2,11 +2,14 @@
 
 *This software is being developed independently of NASA. It is not endorsed or supported by NASA or the US government.*
 
-##### Authors
+#### Authors
 * Tenavi Nakamura-Zimmerer (tenavi.nz@gmail.com, tenavi.nakamura-zimmerer@nasa.gov)
-* Jiequn Han (jhan@flatironinstitute.org)
+* * Jiequn Han (jhan@flatironinstitute.org)
 * Qi Gong (qgong@ucsc.edu)
 * Wei Kang (wkang@nps.edu)
+
+##### Additional contributors
+* Wenchang Chai (w2chai@ucsd.edu)
 
 The `optimalcontrol` package is a framework for describing optimal control problems (OCPs) in python.
 
@@ -24,7 +27,7 @@ If you use this software, please cite the software package and the relevant publ
 
 First create a python environment (using e.g. conda or pip) with
 
-    python>=3.8
+    python>=3.11
 
 Then to install the `optimalcontrol` package (in developer mode), run
 
@@ -33,13 +36,13 @@ Then to install the `optimalcontrol` package (in developer mode), run
 This package and the examples have been developed and tested with the following software
 dependencies:
     
-    numpy>=1.17
-    scipy>=1.8
+    numpy
+    scipy>=1.16
     pytest
     jupyter
     matplotlib
     pandas
-    scikit-learn>=1.0
+    scikit-learn
     tqdm
 
 ---
@@ -54,7 +57,12 @@ From the root directory, run
 
 ## Generate documentation
 
-Install `pdoc` and run
+Install `pdoc` by running
+
+    pip install pdoc
+
+Then run the following commands to generate html documentation saved to the
+`docs/` directory:
 
     pdoc optimalcontrol --d numpy --math -t docs/.template/ -o docs/optimalcontrol
     pdoc examples --d numpy --math -t docs/.template/ -o docs/examples

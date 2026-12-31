@@ -4,7 +4,7 @@ import pytest
 from optimalcontrol.open_loop.solutions import CombinedSolution
 from optimalcontrol.open_loop.direct.solutions import DirectSolution
 
-from .test_indirect import assert_matches_reference
+from tests.test_open_loop._utilities import assert_matches_reference
 
 
 rng = np.random.default_rng()

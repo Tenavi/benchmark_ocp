@@ -1,8 +1,8 @@
-numpy>=1.17
-scipy>=1.8
+numpy
+scipy>=1.16
 pytest
 jupyter
 matplotlib
 pandas
-scikit-learn>=1.0
+scikit-learn
 tqdm

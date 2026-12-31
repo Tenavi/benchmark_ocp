@@ -72,7 +72,7 @@ class OpenLoopSolution:
             return args[0]
         return args
 
-    def check_convergence(self, fun, tol, verbose=False):
+    def check_cost_converged(self, fun, tol, verbose=False):
         """
         Compare the running cost of the solution at final time to a specified
         tolerance. Relevant for finite horizon approximations of infinite
@@ -95,14 +95,16 @@ class OpenLoopSolution:
             `fun(self.x[:, -1], self.u[:, -1]) <= tol`.
         """
         converged = self.status == 0
+
         if not converged:
             if verbose:
                 print(f"Solution failed to converge: status = {self.status:d}: "
                       f"{self.message}")
             return converged
 
-        L = float(fun(self.x[:, -1], self.u[:, -1]))
+        L = np.squeeze(fun(self.x[:, -1], self.u[:, -1]))
         converged = L <= tol
+
         if verbose:
             if converged:
                 print(f"Solution converged: running cost {L:1.2e} <= "
@@ -112,6 +114,54 @@ class OpenLoopSolution:
                       f"tolerance {tol:1.2e}")
 
         return converged
+
+    def check_hamiltonian_converged(self, fun, tol, verbose=False):
+        """
+        Evaluate the Pontryagin Hamiltonian along the solution trajectory and
+        compare it to a specified tolerance. Returns the evaluated Hamiltonian
+        and a flag indicating if it is close to zero over the whole trajectory.
+
+        Parameters
+        ----------
+        fun : callable
+            Hamiltonian function. See `OptimalControlProblem.hamiltonian`.
+        tol : positive float
+            The maximum allowable absolute value of the Hamiltonian. An optimal
+            solution should have zero Hamiltonian over the whole trajectory.
+        verbose : bool, default=False
+            Set `verbose=True` to print out the results.
+
+        Returns
+        -------
+        converged : bool
+            `True` if `self.status==0` and
+            `np.max(np.abs(fun(self.x, self.u, self.p))) <= tol`.
+        H : (n_points,) array
+            Pontryagin Hamiltonian evaluated along the solution trajectory.
+        """
+        converged = self.status == 0
+
+        H = fun(self.x, self.u, self.p)
+
+        if not converged:
+            if verbose:
+                print(f"Solution failed to converge: status = {self.status:d}: "
+                      f"{self.message}")
+            return converged, H
+
+        max_H = np.max(np.abs(H))
+        tol = max(tol, np.finfo(float).eps)
+        converged = max_H <= tol
+
+        if verbose:
+            if converged:
+                print(f"Solution converged: max(|H|) = {max_H:1.2e} <= "
+                      f"tolerance {tol:1.2e}")
+            else:
+                print(f"Solution failed to converge: max(|H|) = {max_H:1.2e} > "
+                      f"tolerance {tol:1.2e}")
+
+        return converged, H
 
 
 class CombinedSolution(OpenLoopSolution):
