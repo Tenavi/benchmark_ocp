@@ -54,7 +54,7 @@ class DirectSolution(OpenLoopSolution):
                                      v=v if return_v else None)
 
     @classmethod
-    def from_minimize_result(cls, minimize_result, ocp, tau, w,
+    def from_minimize_result(cls, minimize_result, ocp, tau, w, D,
                              time_map=TimeMapLog2, time_scale=1., order='F'):
         """
         Instantiate a `DirectSolution` from the result of calling
@@ -73,6 +73,9 @@ class DirectSolution(OpenLoopSolution):
             LGR collocation nodes on [-1, 1). See `.radau.make_lgr`.
         w : (n_nodes,) array
             LGR quadrature weights corresponding to the collocation points
+            `tau`. See `.radau.make_lgr`.
+        D : (n_nodes, n_nodes) array
+            LGR differentiation matrix corresponding to the collocation points
             `tau`. See `.radau.make_lgr`.
         time_map : `TimeMapRadau`, default=`TimeMapLog2`
             `TimeMapRadau` subclass implementing `physical_to_radau` and
@@ -95,8 +98,10 @@ class DirectSolution(OpenLoopSolution):
                              order=order)
 
         # Extract KKT multipliers and use to approximate costates
-        p = minimize_result.multipliers.reshape(x.shape, order=order)
-        p = - p / w.reshape(1, -1)
+        # See Garg (2011)
+        kkt = minimize_result.multipliers.reshape(x.shape, order=order)
+        p = - kkt / w.reshape(1, -1)
+        p[:, 0] = np.matmul(kkt, D[:, 0])
 
         L = ocp.running_cost(x, u)
         v = np.empty_like(w)

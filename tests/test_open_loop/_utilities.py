@@ -235,7 +235,7 @@ def get_lqr_sol(ocp, lqr, x0, t1, t_eval=None):
 
 def assert_matches_reference(ocp, ocp_sol, t_ref, x_ref, u_ref,
                              p_ref=None, atol=1e-02, rtol=1e-02):
-    x_sol, u_sol, p_sol, _ = ocp_sol(t_ref)
+    x_sol, u_sol, p_sol, v_sol = ocp_sol(t_ref)
 
     J_sol = ocp.total_cost(t_ref, x_sol, u_sol)[-1]
     J_ref = ocp.total_cost(t_ref, x_ref, u_ref)[-1]

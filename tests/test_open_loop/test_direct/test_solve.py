@@ -3,7 +3,7 @@ import time
 import numpy as np
 import pytest
 
-from optimalcontrol.open_loop import direct
+from optimalcontrol.open_loop import direct, indirect
 from optimalcontrol.simulate._ivp import solve_ivp
 
 from tests.test_open_loop._utilities import (Garg1dTestProblem,
@@ -17,73 +17,71 @@ _test_time_maps = (direct.time_maps.TimeMapRational,
 
 _seed = 1234
 
+_wn = 1.
+_r = 1.
+
 
 @pytest.mark.parametrize('u_bound', (None, 0.5))
 @pytest.mark.parametrize('zeta', [-0.2, 0.4])
 @pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('n_nodes', (36, 37))
-@pytest.mark.parametrize('time_map', _test_time_maps[:1])
-def test_solve_infinite_horizon_lqr_single(u_bound, zeta, order, n_nodes,
-                                           time_map):
+@pytest.mark.parametrize('time_map', _test_time_maps)
+def test_solve_infinite_horizon_lqr_single(u_bound, zeta, order, time_map,
+                                           n_nodes=40, time_scale=0.2):
     """
     Basic test of an LQR-controlled linear system. The OCP is solved over an
     approximate infinite horizon and compared with LQR, which is known to be
     optimal.
     """
-    wn = 1.
-    r = 1.
+    t1 = 10.
 
-    t1 = 20.
+    atol = 0.05
+    rtol = 0.05
 
-    atol = 5e-02
-    rtol = 5e-02
-
-    ocp, lqr = setup_lqr_test(wn, zeta, r, u_bound=u_bound, seed=_seed)
+    ocp, lqr = setup_lqr_test(_wn, zeta, _r, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
+    
+    # LQR initial guess
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
+
+    # Indirect method reference solution
+    start_time = time.time()
+
+    ref_sol = indirect.solve_infinite_horizon(ocp, t, x, p=p)
+
+    ref_comp_time = time.time() - start_time
 
     start_time = time.time()
 
-    kwargs = {'n_nodes': n_nodes, 'reshape_order': order, 'time_map': time_map}
+    kwargs = {'n_nodes': n_nodes, 'reshape_order': order,
+              'time_map': time_map, 'time_scale': time_scale}
 
     ocp_sol = direct.solve._solve_infinite_horizon(ocp, t, x, u, **kwargs)
 
     comp_time = time.time() - start_time
-    print(f'Solution time: {comp_time:1.2f} sec')
 
+    print(f'Solution time: direct {comp_time:1.2f} sec, '
+          f'indirect {ref_comp_time:1.2f} sec')
+
+    assert ref_sol.status == 0
     assert ocp_sol.status == 0
-    assert_matches_reference(ocp, ocp_sol, t, x, u,
-                             p_ref=p if u_bound is None else None,
-                             atol=atol, rtol=rtol)
+
+    t_ref = ocp_sol.t[ocp_sol.t <= ref_sol.t[-1]]
+    x_ref, u_ref, p_ref, _ = ref_sol(t_ref)
+
+    assert_matches_reference(ocp, ocp_sol, ref_sol.t, ref_sol.x, ref_sol.u,
+                             p_ref=ref_sol.p, atol=atol, rtol=rtol)
 
     flag, H = ocp_sol.check_hamiltonian_converged(ocp.hamiltonian, atol)
 
-    # assert flag
-
-    J = ocp.total_cost(ocp_sol.t, ocp_sol.x, ocp_sol.u)
-    J_ref = ocp.total_cost(t, x, u)
-
-    return
-
-    from matplotlib import pyplot as plt
-
-    plt.figure()
-
-    plt.plot(ocp_sol.t[ocp_sol.t < t1], J[ocp_sol.t < t1])
-    plt.plot(t, J_ref)
-
-    plt.title(f"u_bound = {u_bound}, time_map = {str(type(time_map()))[-20:]}")
-
-    plt.show()
+    assert flag
 
 
 @pytest.mark.parametrize('u_bound', (None, .75))
 @pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('n_nodes', (36, 37))
 @pytest.mark.parametrize('time_map', _test_time_maps)
 @pytest.mark.parametrize('time_scale', (0.55, 1.23))
-def test_solve_infinite_horizon_lqr_time_scale(u_bound, order, n_nodes,
-                                               time_map, time_scale):
+def test_solve_infinite_horizon_lqr_time_scale(u_bound, order, time_map,
+                                               time_scale, n_nodes=48):
     """Verify that solving the LQR problem with different time scaling produces
     the same result."""
     n_states = 3
@@ -120,10 +118,9 @@ def test_solve_infinite_horizon_lqr_time_scale(u_bound, order, n_nodes,
 
 
 @pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('n_nodes', (30, 31))
 @pytest.mark.parametrize('time_map', _test_time_maps[1:])
 @pytest.mark.parametrize('time_scale', (0.9, 1.0, 1.1))
-def test_solve_analytical_1d_time_map(order, n_nodes, time_map, time_scale):
+def test_solve_analytical_1d_time_map(order, time_map, time_scale, n_nodes=24):
     """
     Solve nonlinear infinite horizon problem from Garg (2011) with known
     solution and compare solutions between time mappings.
@@ -271,13 +268,11 @@ def test_get_next_segment_guess():
 
 @pytest.mark.parametrize('u_bound', (None, .75))
 @pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('n_nodes', (18, 19))
 @pytest.mark.parametrize('n_nodes_init', (None, [8, 16]))
 @pytest.mark.parametrize('time_map', ('rational', 'log', 'log2'))
 @pytest.mark.parametrize('time_scale', (0.9, 1.0, 1.1))
-def test_solve_infinite_horizon_lqr_antialias(u_bound, order, n_nodes,
-                                              n_nodes_init, time_map,
-                                              time_scale):
+def test_solve_infinite_horizon_lqr_antialias(u_bound, order, n_nodes_init,
+                                              time_map, time_scale, n_nodes=24):
     """
     Basic test of an LQR-controlled linear system. The OCP is solved over an
     approximate infinite horizon and compared with LQR, which is known to be

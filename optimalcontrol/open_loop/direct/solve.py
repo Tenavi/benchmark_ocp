@@ -351,9 +351,9 @@ def _solve_infinite_horizon(ocp, t, x, u, time_scale=1.,
                                                    order=reshape_order)
 
     # Map initial guess to LGR points
-    t = time_scale * t
-    t_interp = time_scale * time_map.radau_to_physical(tau)
-    x, u = setup_nlp.interp_guess(t, x, u, t_interp)
+    s = time_scale * t
+    s_interp = time_scale * time_map.radau_to_physical(tau)
+    x, u = setup_nlp.interp_guess(s, x, u, s_interp)
     xu = setup_nlp.collect_vars(x, u, order=reshape_order)
 
     if verbose:
@@ -366,7 +366,7 @@ def _solve_infinite_horizon(ocp, t, x, u, time_scale=1.,
                                constraints=dyn_constr, jac=True, tol=tol,
                                options=minimize_opts)
 
-    return DirectSolution.from_minimize_result(minimize_result, ocp, tau, w,
+    return DirectSolution.from_minimize_result(minimize_result, ocp, tau, w, D,
                                                time_map=time_map,
                                                time_scale=time_scale,
                                                order=reshape_order)
