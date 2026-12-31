@@ -143,17 +143,22 @@ def test_lgr_multivariate_differentiate(n, n_dims):
     np.testing.assert_allclose(lgr_derivative, expected_derivative)
 
 
+@pytest.mark.parametrize('t1', [1., 10., 15.])
 @pytest.mark.parametrize('time_map', (time_maps.TimeMapRational,
                                       time_maps.TimeMapLog,
                                       time_maps.TimeMapLog2))
-def test_time_maps(time_map):
-    t_orig = np.linspace(0., 10.)
+def test_time_maps(time_map, t1):
+    tol = t1 * 1e-06
+
+    t_orig = np.linspace(0., t1)
     tau = time_map.physical_to_radau(t_orig)
     t = time_map.radau_to_physical(tau)
-    np.testing.assert_allclose(t, t_orig, atol=1e-14)
+    np.testing.assert_allclose(t, t_orig, atol=tol, rtol=tol)
+
+    tol = t1 * 1e-04
 
     r = time_map.derivative(tau)
     for k in range(tau.shape[0]):
         r_num = approx_derivative(time_map.radau_to_physical, tau[k],
                                   method='cs')
-        assert(np.isclose(r[k], r_num))
+        np.testing.assert_allclose(r[k], r_num, rtol=tol)

@@ -2,14 +2,14 @@
 
 *This software is being developed independently of NASA. It is not endorsed or supported by NASA or the US government.*
 
-##### Authors
+#### Authors
 * Tenavi Nakamura-Zimmerer (tenavi.nz@gmail.com, tenavi.nakamura-zimmerer@nasa.gov)
+* * Jiequn Han (jhan@flatironinstitute.org)
 * Qi Gong (qgong@ucsc.edu)
 * Wei Kang (wkang@nps.edu)
 
-#### Contributors
-* Jiequn Han (jhan@flatironinstitute.org)
-* Wenchang Chai (w2chai@ucsc.edu)
+##### Additional contributors
+* Wenchang Chai (w2chai@ucsd.edu)
 
 The `optimalcontrol` package is a framework for describing optimal control problems (OCPs) in python.
 

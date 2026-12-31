@@ -4,55 +4,10 @@ import numpy as np
 import pytest
 
 from optimalcontrol.open_loop import indirect
-from optimalcontrol.simulate import integrate
-from optimalcontrol.problem import LinearQuadraticProblem
-from optimalcontrol.controls import LinearQuadraticRegulator
 
-from tests._utilities import make_LQ_params
-
-
-def setup_lqr_test(n_states, n_controls, u_bound=None, seed=None):
-    if u_bound is None:
-        u_lb, u_ub = None, None
-    else:
-        u_lb, u_ub = -u_bound, u_bound
-
-    if seed is None:
-        seed = int(time.time())
-
-    A, B, Q, R, xf, uf = make_LQ_params(n_states, n_controls, seed=seed)
-    ocp = LinearQuadraticProblem(A=A, B=B, Q=Q, R=R, xf=xf, uf=uf,
-                                 x0_lb=-1., x0_ub=1., u_lb=u_lb, u_ub=u_ub,
-                                 x0_sample_seed=seed + 1)
-    lqr = LinearQuadraticRegulator(A=A, B=B, Q=Q, R=R, xf=xf, uf=uf,
-                                   u_lb=u_lb, u_ub=u_ub)
-    
-    return ocp, lqr
-    
-
-def get_lqr_sol(ocp, lqr, x0, t1, t_eval=None):
-    if t_eval is None:
-        t_span = [0., t1]
-    else:
-        t_span = [t_eval[0], t_eval[-1]]
-
-    t, x, _ = integrate(ocp, lqr, x0, t_span, t_eval=t_eval)
-    p = 2. * lqr.P @ (x - lqr.xf)
-    u = lqr(x)
-
-    return t, x, p, u
-
-
-def assert_matches_reference(ocp_sol, t, x, u, p=None, v=None,
-                             atol=1e-02, rtol=1e-02):
-    x_int, u_int, p_int, v_int = ocp_sol(t)
-
-    np.testing.assert_allclose(x_int, x, atol=atol, rtol=rtol)
-    np.testing.assert_allclose(u_int, u, atol=atol, rtol=rtol)
-    if p is not None:
-        np.testing.assert_allclose(p_int, p, atol=atol, rtol=rtol)
-    if v is not None:
-        np.testing.assert_allclose(v_int, v, atol=atol, rtol=rtol)
+from tests.test_open_loop._utilities import (Garg1dTestProblem,
+                                             setup_lqr_test, get_lqr_sol,
+                                             assert_matches_reference)
 
 
 @pytest.mark.parametrize('u_bound', (None, 0.75))
@@ -95,3 +50,39 @@ def test_solve_infinite_horizon_lqr(u_bound):
 
     assert_matches_reference(ocp_sol, t, x, u, p=p if u_bound is None else None,
                              atol=atol, rtol=rtol)
+
+
+def test_solve_analytical_1d():
+    """
+    Solve nonlinear infinite horizon problem from Garg (2011) with known
+    solution.
+    """
+    ocp = Garg1dTestProblem()
+
+    t1_init = 5.
+
+    t1_tol = 1e-10
+
+    atol = 1e-05
+    rtol = 1e-05
+
+    t = np.linspace(0., t1_init)
+
+    # Exact solution as guess
+    x, p, u = ocp.solution(t)
+
+    start_time = time.time()
+
+    ocp_sol = indirect.solve_infinite_horizon(ocp, t, x, p=p, t1_tol=t1_tol,
+                                              max_nodes=1000)
+
+    comp_time = time.time() - start_time
+    print(f'Solution time: {comp_time:1.2f} sec')
+
+    assert ocp_sol.status == 0
+    assert ocp.running_cost(ocp_sol.x, ocp_sol.u)[-1] <= t1_tol
+
+    t = ocp_sol.t
+    x, p, u = ocp.solution(t)
+
+    assert_matches_reference(ocp_sol, t, x, u, p=p, atol=atol, rtol=rtol)

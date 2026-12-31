@@ -101,7 +101,7 @@ class OpenLoopSolution:
                       f"{self.message}")
             return converged
 
-        L = float(fun(self.x[:, -1], self.u[:, -1]))
+        L = np.squeeze(fun(self.x[:, -1], self.u[:, -1]))
         converged = L <= tol
         if verbose:
             if converged:

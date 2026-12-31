@@ -95,7 +95,7 @@ class DirectSolution(OpenLoopSolution):
                              order=order)
 
         # Extract KKT multipliers and use to approximate costates
-        p = minimize_result.multipliers[:x.size].reshape(x.shape, order=order)
+        p = minimize_result.multipliers.reshape(x.shape, order=order)
         p = - p / w.reshape(1, -1)
 
         L = ocp.running_cost(x, u)

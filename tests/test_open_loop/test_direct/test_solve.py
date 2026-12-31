@@ -6,17 +6,23 @@ import pytest
 from optimalcontrol.open_loop import direct
 from optimalcontrol.simulate._ivp import solve_ivp
 
-from tests.test_open_loop.test_indirect import (setup_lqr_test, get_lqr_sol,
-                                                assert_matches_reference)
+from tests.test_open_loop._utilities import (Garg1dTestProblem,
+                                             setup_lqr_test, get_lqr_sol,
+                                             assert_matches_reference)
+
+
+_test_time_maps = (direct.time_maps.TimeMapRational,
+                   direct.time_maps.TimeMapLog,
+                   direct.time_maps.TimeMapLog2)
+
+_seed = 123
 
 
 @pytest.mark.parametrize('u_bound', (None, .75))
 @pytest.mark.parametrize('order', ('C', 'F'))
 @pytest.mark.parametrize('n_nodes', (36, 37))
-@pytest.mark.parametrize('time_map', (direct.time_maps.TimeMapRational,
-                                      direct.time_maps.TimeMapLog,
-                                      direct.time_maps.TimeMapLog2))
-def test_single_solve_infinite_horizon_lqr(u_bound, order, n_nodes, time_map):
+@pytest.mark.parametrize('time_map', _test_time_maps)
+def test_solve_infinite_horizon_lqr_single(u_bound, order, n_nodes, time_map):
     """
     Basic test of an LQR-controlled linear system. The OCP is solved over an
     approximate infinite horizon and compared with LQR, which is known to be
@@ -25,14 +31,14 @@ def test_single_solve_infinite_horizon_lqr(u_bound, order, n_nodes, time_map):
     n_states = 3
     n_controls = 2
 
-    t1 = 30.
+    t1 = 20.
 
     kwargs = {'n_nodes': n_nodes, 'reshape_order': order, 'time_map': time_map}
 
     atol = 0.05
     rtol = 0.05
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=123)
+    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
 
@@ -44,33 +50,39 @@ def test_single_solve_infinite_horizon_lqr(u_bound, order, n_nodes, time_map):
     print(f'Solution time: {comp_time:1.2f} sec')
 
     assert ocp_sol.status == 0
-    assert_matches_reference(ocp_sol, t, x, u, atol=atol, rtol=rtol)
+    assert_matches_reference(ocp_sol, t, x, u, p=p if u_bound is None else None,
+                             atol=atol, rtol=rtol)
 
 
-@pytest.mark.parametrize('n_nodes', (25, 36))
-@pytest.mark.parametrize('time_map', (direct.time_maps.TimeMapRational,
-                                      direct.time_maps.TimeMapLog,
-                                      direct.time_maps.TimeMapLog2))
+@pytest.mark.parametrize('u_bound', (None, .75))
+@pytest.mark.parametrize('order', ('C', 'F'))
+@pytest.mark.parametrize('n_nodes', (36, 37))
+@pytest.mark.parametrize('time_map', _test_time_maps)
 @pytest.mark.parametrize('time_scale', (0.55, 1.23))
-def test_solve_infinite_horizon_lqr_scale(n_nodes, time_map, time_scale):
+def test_solve_infinite_horizon_lqr_time_scale(u_bound, order, n_nodes,
+                                               time_map, time_scale):
+    """Verify that solving the LQR problem with different time scaling produces
+    the same result."""
     n_states = 3
     n_controls = 2
 
-    t1 = 30.
+    t1 = 20.
 
-    kwargs = {'n_nodes': n_nodes, 'time_map': time_map}
+    kwargs = {'n_nodes': n_nodes, 'reshape_order': order, 'time_map': time_map}
 
     atol = 0.05
     rtol = 0.05
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, seed=123)
+    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
 
     base_ocp_sol = direct.solve._solve_infinite_horizon(ocp, t, x, u, **kwargs)
 
     assert base_ocp_sol.status == 0
-    assert_matches_reference(base_ocp_sol, t, x, u, atol=atol, rtol=rtol)
+    assert_matches_reference(base_ocp_sol, t, x, u,
+                             p=p if u_bound is None else None,
+                             atol=atol, rtol=rtol)
 
     scaled_ocp_sol = direct.solve._solve_infinite_horizon(ocp, t, x, u,
                                                           time_scale=time_scale,
@@ -78,7 +90,7 @@ def test_solve_infinite_horizon_lqr_scale(n_nodes, time_map, time_scale):
 
     assert scaled_ocp_sol.status == 0
     assert_matches_reference(scaled_ocp_sol, base_ocp_sol.t, base_ocp_sol.x,
-                             base_ocp_sol.u, v=base_ocp_sol.v,
+                             base_ocp_sol.u, p=base_ocp_sol.p, v=base_ocp_sol.v,
                              atol=atol, rtol=rtol)
 
     np.testing.assert_allclose(scaled_ocp_sol.t, base_ocp_sol.t / time_scale)
@@ -94,7 +106,7 @@ def test_open_loop_dynamics_and_events(t1_tol):
 
     interp_tol = 0.1
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=123)
+    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
 
@@ -149,7 +161,7 @@ def test_get_next_segment_guess():
     n_controls = 2
     u_bound = 0.75
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=123)
+    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, 10.)
 
@@ -190,8 +202,9 @@ def test_get_next_segment_guess():
 @pytest.mark.parametrize('n_nodes_init', (None, [8, 16]))
 @pytest.mark.parametrize('time_map', ('rational', 'log', 'log2'))
 @pytest.mark.parametrize('time_scale', (0.9, 1.0, 1.1))
-def test_solve_infinite_horizon_lqr(u_bound, order, n_nodes, n_nodes_init,
-                                    time_map, time_scale):
+def test_solve_infinite_horizon_lqr_antialias(u_bound, order, n_nodes,
+                                              n_nodes_init, time_map,
+                                              time_scale):
     """
     Basic test of an LQR-controlled linear system. The OCP is solved over an
     approximate infinite horizon and compared with LQR, which is known to be
@@ -201,7 +214,7 @@ def test_solve_infinite_horizon_lqr(u_bound, order, n_nodes, n_nodes_init,
     n_states = 3
     n_controls = 2
 
-    t1 = 30.
+    t1 = 20.
 
     kwargs = {'n_nodes': n_nodes, 'n_nodes_init': n_nodes_init,
               'reshape_order': order, 'time_map': time_map,
@@ -210,7 +223,7 @@ def test_solve_infinite_horizon_lqr(u_bound, order, n_nodes, n_nodes_init,
     atol = 0.05
     rtol = 0.05
 
-    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=123)
+    ocp, lqr = setup_lqr_test(n_states, n_controls, u_bound=u_bound, seed=_seed)
     x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
     t, x, p, u = get_lqr_sol(ocp, lqr, x0, t1)
 
@@ -222,25 +235,55 @@ def test_solve_infinite_horizon_lqr(u_bound, order, n_nodes, n_nodes_init,
     print(f'Solution time: {comp_time:1.2f} sec')
 
     assert ocp_sol.status == 0
-    assert_matches_reference(ocp_sol, t, x, u, atol=atol, rtol=rtol)
+    assert_matches_reference(ocp_sol, t, x, u, p=p if u_bound is None else None,
+                             atol=atol, rtol=rtol)
 
 
 @pytest.mark.parametrize('order', ('C', 'F'))
-@pytest.mark.parametrize('time_map', (direct.time_maps.TimeMapRational,
-                                      direct.time_maps.TimeMapLog2))
-def test_direct_costate_multipliers(order, time_map):
+@pytest.mark.parametrize('n_nodes', (30, 31))
+@pytest.mark.parametrize('time_map', _test_time_maps[1:])
+@pytest.mark.parametrize('time_scale', (0.9, 1.0, 1.1))
+def test_solve_analytical_1d_time_map(order, n_nodes, time_map, time_scale):
     """
-    Verify that costates extracted from SLSQP KKT multipliers match the LQR
-    analytical costates `p = 2 * P @ (x - xf)`.
+    Solve nonlinear infinite horizon problem from Garg (2011) with known
+    solution.
     """
-    ocp, lqr = setup_lqr_test(3, 2, u_bound=None, seed=123)
-    x0 = ocp.sample_initial_conditions(n_samples=1, distance=1.)
-    t, x, p, u = get_lqr_sol(ocp, lqr, x0, 30.)
+    ocp = Garg1dTestProblem()
+
+    kwargs = {'n_nodes': n_nodes, 'reshape_order': order,
+              'time_scale': time_scale}
+
+    atol = 5e-03
+    rtol = 5e-03
+
+    t = np.linspace(0., 10.)
+
+    # Exact solution as guess
+    x, p, u = ocp.solution(t)
+
+    start_time = time.time()
+
+    base_ocp_sol = direct.solve._solve_infinite_horizon(
+        ocp, t, x, u, time_map=_test_time_maps[0], **kwargs)
+
+    comp_time = time.time() - start_time
+    print(f'Solution time: {comp_time:1.2f} sec')
+
+    assert base_ocp_sol.status == 0
+    assert_matches_reference(base_ocp_sol, t, x, u, p=p,
+                             atol=atol, rtol=rtol)
+
+    start_time = time.time()
 
     ocp_sol = direct.solve._solve_infinite_horizon(
-        ocp, t, x, u, n_nodes=36, reshape_order=order, time_map=time_map)
+        ocp, t, x, u, time_map=time_map, **kwargs)
 
+    comp_time = time.time() - start_time
+    print(f'Solution time: {comp_time:1.2f} sec')
+
+    # Don't compare value function approximation, since there's some additional
+    # (small) error here
     assert ocp_sol.status == 0
-    p_true = 2. * lqr.P @ (ocp_sol.x - lqr.xf)
-    np.testing.assert_allclose(ocp_sol.p[:, 1:], p_true[:, 1:],
-                               atol=0.05, rtol=0.05)
+    assert_matches_reference(ocp_sol, base_ocp_sol.t, base_ocp_sol.x,
+                             base_ocp_sol.u, p=base_ocp_sol.p,
+                             atol=atol, rtol=rtol)

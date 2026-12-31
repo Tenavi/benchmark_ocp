@@ -177,7 +177,7 @@ def test_solve_ivp_events(method, eps):
 
     # Want integration to stop when square error is greater than eps ** 2
     def integration_event(t, x):
-        return np.squeeze((ref_sol(t) - x) ** 2 - eps ** 2)
+        return np.squeeze((ref_sol(t).T - x) ** 2 - eps ** 2)
 
     # The event condition starts negative, integration should stop when this
     # becomes positive
